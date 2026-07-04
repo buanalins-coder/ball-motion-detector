@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ball Motion Detector</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --panel: #111118;
+    --border: #1e1e2e;
+    --accent: #00ff88;
+    --accent2: #ff3366;
+    --accent3: #00b8ff;
+    --text: #e0e0f0;
+    --muted: #555570;
+    --glow: 0 0 16px rgba(0,255,136,0.35);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 40px;
+    gap: 20px;
+  }
+
+  header {
+    text-align: center;
+    position: relative;
+  }
+
+  header h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(2.2rem, 7vw, 3.8rem);
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    text-shadow: 0 0 30px rgba(0,255,136,0.5), 0 0 60px rgba(0,255,136,0.2);
+    line-height: 1;
+  }
+
+  header p {
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  .badge {
+    display: inline-block;
+    background: rgba(0,184,255,0.12);
+    border: 1px solid var(--accent3);
+    color: var(--accent3);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    padding: 2px 10px;
+    border-radius: 2px;
+    margin-top: 8px;
+  }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    width: 100%;
+    max-width: 860px;
+  }
+
+  @media(min-width: 700px) {
+    .main-grid { grid-template-columns: 1fr 300px; }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+
+  .panel-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.3em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  /* Video area */
+  .video-wrap {
+    position: relative;
+    background: #000;
+    border-radius: 4px;
+    overflow: hidden;
+    aspect-ratio: 16/9;
+    border: 1px solid var(--border);
+  }
+
+  video, canvas#overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    object-fit: contain;
+  }
+
+  canvas#overlay { pointer-events: none; }
+
+  .video-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+  }
+
+  .video-placeholder svg { opacity: 0.3; }
+
+  /* Upload button */
+  .upload-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    padding: 10px 20px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: background 0.2s, box-shadow 0.2s;
+    text-transform: uppercase;
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  .upload-btn:hover {
+    background: rgba(0,255,136,0.08);
+    box-shadow: var(--glow);
+  }
+
+  input[type=file] { display: none; }
+
+  /* Playback controls */
+  .controls {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    flex: 1;
+    min-width: 60px;
+    background: #16161f;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    padding: 8px 6px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+  }
+
+  .btn:hover { border-color: var(--accent3); color: var(--accent3); }
+  .btn.active { background: rgba(0,184,255,0.1); border-color: var(--accent3); color: var(--accent3); }
+  .btn.danger { border-color: var(--accent2); color: var(--accent2); }
+  .btn.danger:hover { background: rgba(255,51,102,0.08); }
+
+  /* Scrubber */
+  .scrubber-wrap {
+    margin-top: 10px;
+    position: relative;
+  }
+
+  .scrubber-wrap label {
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px rgba(0,255,136,0.6);
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+
+  .frame-info {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 5px;
+    font-size: 0.6rem;
+    color: var(--muted);
+  }
+
+  /* Right panel */
+  .right-col { display: flex; flex-direction: column; gap: 14px; }
+
+  /* Settings */
+  .setting-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+
+  .setting-row label {
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .setting-row input[type=number], .setting-row select {
+    background: #0d0d14;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    padding: 7px 10px;
+    border-radius: 3px;
+    outline: none;
+    width: 100%;
+    transition: border-color 0.2s;
+  }
+
+  .setting-row input[type=number]:focus,
+  .setting-row select:focus { border-color: var(--accent3); }
+
+  /* Markers */
+  .marker-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .marker-row:last-child { border-bottom: none; }
+
+  .marker-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .marker-info { flex: 1; font-size: 0.65rem; }
+  .marker-info .m-label { color: var(--muted); font-size: 0.55rem; letter-spacing: 0.15em; text-transform: uppercase; }
+  .marker-info .m-val { color: var(--text); }
+
+  .marker-clear {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+    padding: 0 4px;
+    transition: color 0.15s;
+  }
+
+  .marker-clear:hover { color: var(--accent2); }
+
+  /* Results */
+  .result-card {
+    background: rgba(0,255,136,0.04);
+    border: 1px solid rgba(0,255,136,0.2);
+    border-radius: 4px;
+    padding: 14px;
+    text-align: center;
+  }
+
+  .result-card .r-label {
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .result-card .r-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.8rem;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(0,255,136,0.5);
+    line-height: 1;
+    letter-spacing: 0.05em;
+  }
+
+  .result-card .r-unit {
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    margin-top: 2px;
+  }
+
+  .result-sub {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .result-sub-card {
+    background: #0d0d14;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 8px;
+    text-align: center;
+  }
+
+  .result-sub-card .rs-label {
+    font-size: 0.55rem;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  .result-sub-card .rs-val {
+    font-size: 0.95rem;
+    color: var(--accent3);
+    font-weight: 700;
+    margin-top: 2px;
+  }
+
+  /* Method info */
+  .method-info {
+    font-size: 0.6rem;
+    color: var(--muted);
+    line-height: 1.7;
+    padding: 10px 12px;
+    background: #0d0d14;
+    border-radius: 3px;
+    border-left: 2px solid var(--accent3);
+  }
+
+  /* Status bar */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .status-dot.active {
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .instruction-steps {
+    counter-reset: step;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .instruction-steps li {
+    counter-increment: step;
+    display: flex;
+    gap: 10px;
+    font-size: 0.62rem;
+    color: var(--muted);
+    line-height: 1.6;
+    align-items: flex-start;
+  }
+
+  .instruction-steps li::before {
+    content: counter(step);
+    background: rgba(0,255,136,0.1);
+    border: 1px solid rgba(0,255,136,0.3);
+    color: var(--accent);
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.55rem;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .highlight { color: var(--accent); }
+  .highlight2 { color: var(--accent2); }
+  .highlight3 { color: var(--accent3); }
+
+  /* Crosshair on canvas when marking */
+  .marking-mode .video-wrap { cursor: crosshair; }
+
+  /* Bounce timeline */
+  .timeline-wrap {
+    margin-top: 10px;
+    position: relative;
+    height: 36px;
+  }
+
+  canvas#timeline {
+    width: 100%;
+    height: 36px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: #0d0d14;
+  }
+
+  .timeline-label {
+    font-size: 0.55rem;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Ball Motion Detector</h1>
+  <p>Slow-motion stopping time analyser</p>
+  <span class="badge">240 FPS · Frame-by-frame · IB Physics IA</span>
+</header>
+
+<div class="main-grid">
+
+  <!-- LEFT: Video + scrubber -->
+  <div>
+    <div class="panel">
+      <div class="panel-label">Video Playback</div>
+
+      <div class="video-wrap" id="videoWrap">
+        <video id="vid" preload="auto"></video>
+        <canvas id="overlay"></canvas>
+        <div class="video-placeholder" id="placeholder">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="2" y="3" width="20" height="14" rx="2"/>
+            <path d="M8 21h8M12 17v4"/>
+          </svg>
+          <span>Upload a 240 fps slow-motion video</span>
+          <span style="font-size:0.58rem">MOV · MP4 · supported formats</span>
+        </div>
+      </div>
+
+      <label class="upload-btn" for="fileInput">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Upload slow-mo video
+      </label>
+      <input type="file" id="fileInput" accept="video/*">
+
+      <div class="controls" id="playControls" style="display:none">
+        <button class="btn" id="btnBack10">−10f</button>
+        <button class="btn" id="btnBack1">−1f</button>
+        <button class="btn" id="btnPlayPause">▶ Play</button>
+        <button class="btn" id="btnFwd1">+1f</button>
+        <button class="btn" id="btnFwd10">+10f</button>
+      </div>
+
+      <div class="scrubber-wrap" id="scrubberWrap" style="display:none">
+        <label>Scrub timeline</label>
+        <input type="range" id="scrubber" min="0" max="1000" value="0" step="1">
+        <div class="frame-info">
+          <span id="frameNum">Frame 0</span>
+          <span id="timecode">0.0000 s</span>
+          <span id="totalFrames">/ 0 frames</span>
+        </div>
+      </div>
+
+      <!-- Bounce marker timeline -->
+      <div id="timelineWrap" style="display:none; margin-top:10px;">
+        <div class="timeline-label">Bounce event timeline</div>
+        <canvas id="timeline"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Settings + results -->
+  <div class="right-col">
+
+    <!-- Settings -->
+    <div class="panel">
+      <div class="panel-label">Settings</div>
+
+      <div class="setting-row">
+        <label>Frame Rate (fps)</label>
+        <input type="number" id="fpsInput" value="240" min="1" max="1000" step="1">
+      </div>
+
+      <div class="setting-row">
+        <label>Detection Mode</label>
+        <select id="modeSelect">
+          <option value="manual">Manual — click to mark frames</option>
+          <option value="auto">Auto — motion threshold detect</option>
+        </select>
+      </div>
+
+      <div class="setting-row" id="threshRow" style="display:none">
+        <label>Motion Threshold (px/frame)</label>
+        <input type="number" id="threshInput" value="4" min="1" max="100">
+      </div>
+
+      <div id="autoControls" style="display:none; margin-top:6px;">
+        <button class="btn" id="btnAnalyse" style="width:100%; background:rgba(0,255,136,0.07); border-color:var(--accent); color:var(--accent);">
+          ⚙ Run Auto Analysis
+        </button>
+      </div>
+    </div>
+
+    <!-- Markers -->
+    <div class="panel">
+      <div class="panel-label">Frame Markers</div>
+
+      <div class="marker-row">
+        <div class="marker-dot" style="background:var(--accent2)"></div>
+        <div class="marker-info">
+          <div class="m-label">Drop / Release frame</div>
+          <div class="m-val" id="mDrop">—</div>
+        </div>
+        <button class="marker-clear" id="clearDrop" title="Clear">×</button>
+      </div>
+
+      <div class="marker-row">
+        <div class="marker-dot" style="background:var(--accent)"></div>
+        <div class="marker-info">
+          <div class="m-label">Ball at rest frame</div>
+          <div class="m-val" id="mRest">—</div>
+        </div>
+        <button class="marker-clear" id="clearRest" title="Clear">×</button>
+      </div>
+
+      <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap">
+        <button class="btn active" id="btnMarkDrop" style="flex:1">Mark Drop</button>
+        <button class="btn" id="btnMarkRest" style="flex:1">Mark Rest</button>
+        <button class="btn danger" id="btnClearAll" style="flex:1">Clear All</button>
+      </div>
+
+      <div class="method-info" style="margin-top:10px;">
+        Scrub to the frame the ball is <span class="highlight2">released</span>, click <b>Mark Drop</b>. Then scrub to the frame it comes to <span class="highlight">rest</span>, click <b>Mark Rest</b>.
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div class="panel">
+      <div class="panel-label">Result</div>
+      <div class="result-card">
+        <div class="r-label">Total Stopping Time</div>
+        <div class="r-value" id="resultTime">—</div>
+        <div class="r-unit">SECONDS</div>
+      </div>
+      <div class="result-sub">
+        <div class="result-sub-card">
+          <div class="rs-label">Δ Frames</div>
+          <div class="rs-val" id="resultFrames">—</div>
+        </div>
+        <div class="result-sub-card">
+          <div class="rs-label">FPS Used</div>
+          <div class="rs-val" id="resultFPS">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Status -->
+    <div class="panel" style="padding:12px 18px">
+      <div class="status-bar">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">Awaiting video upload</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Instructions -->
+<div style="max-width:860px; width:100%;">
+  <div class="panel">
+    <div class="panel-label">How to use</div>
+    <ul class="instruction-steps">
+      <li>Record your tennis ball drop at <span class="highlight3">240 fps</span> slow-motion on your phone (iPhone: Camera → Slo-Mo, Android: Pro Video).</li>
+      <li>Upload the video file using the button above — it stays on your device, nothing is sent anywhere.</li>
+      <li>Use the scrubber or <span class="highlight">±1f / ±10f</span> buttons to navigate frame-by-frame with high precision.</li>
+      <li>Scrub to the exact frame the ball <span class="highlight2">leaves your hand</span> and click <b>Mark Drop</b>.</li>
+      <li>Scrub forward to the frame the ball is <span class="highlight">fully at rest</span> and click <b>Mark Rest</b>.</li>
+      <li>The <b>stopping time T</b> is calculated instantly as <span class="highlight">ΔFrames ÷ FPS</span>.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const vid = document.getElementById('vid');
+const overlay = document.getElementById('overlay');
+const ctx = overlay.getContext('2d');
+const tlCanvas = document.getElementById('timeline');
+const tlCtx = tlCanvas.getContext('2d');
+const fileInput = document.getElementById('fileInput');
+const placeholder = document.getElementById('placeholder');
+const playControls = document.getElementById('playControls');
+const scrubberWrap = document.getElementById('scrubberWrap');
+const timelineWrap = document.getElementById('timelineWrap');
+const scrubber = document.getElementById('scrubber');
+const fpsInput = document.getElementById('fpsInput');
+const modeSelect = document.getElementById('modeSelect');
+const threshRow = document.getElementById('threshRow');
+const autoControls = document.getElementById('autoControls');
+const btnPlayPause = document.getElementById('btnPlayPause');
+const btnBack1 = document.getElementById('btnBack1');
+const btnFwd1 = document.getElementById('btnFwd1');
+const btnBack10 = document.getElementById('btnBack10');
+const btnFwd10 = document.getElementById('btnFwd10');
+const btnMarkDrop = document.getElementById('btnMarkDrop');
+const btnMarkRest = document.getElementById('btnMarkRest');
+const btnClearAll = document.getElementById('btnClearAll');
+const clearDrop = document.getElementById('clearDrop');
+const clearRest = document.getElementById('clearRest');
+const btnAnalyse = document.getElementById('btnAnalyse');
+const mDrop = document.getElementById('mDrop');
+const mRest = document.getElementById('mRest');
+const resultTime = document.getElementById('resultTime');
+const resultFrames = document.getElementById('resultFrames');
+const resultFPS = document.getElementById('resultFPS');
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const frameNum = document.getElementById('frameNum');
+const timecode = document.getElementById('timecode');
+const totalFrames = document.getElementById('totalFrames');
+
+let fps = 240;
+let duration = 0;
+let currentFrame = 0;
+let totalF = 0;
+let dropFrame = null;
+let restFrame = null;
+let activeMarker = 'drop'; // 'drop' or 'rest'
+let playing = false;
+let playInterval = null;
+let bounceFrames = [];
+
+function getFPS() { return parseFloat(fpsInput.value) || 240; }
+function getFrameTime() { return 1 / getFPS(); }
+
+function setStatus(msg, active=false) {
+  statusText.textContent = msg;
+  statusDot.classList.toggle('active', active);
+}
+
+function frameToTime(f) { return f / getFPS(); }
+
+function updateDisplay() {
+  fps = getFPS();
+  totalF = Math.floor(duration * fps);
+  currentFrame = Math.round(vid.currentTime * fps);
+  frameNum.textContent = `Frame ${currentFrame}`;
+  timecode.textContent = `${vid.currentTime.toFixed(4)} s`;
+  totalFrames.textContent = `/ ${totalF} frames`;
+  scrubber.value = Math.round((vid.currentTime / duration) * 1000);
+  drawOverlay();
+  drawTimeline();
+}
+
+function seekToFrame(f) {
+  f = Math.max(0, Math.min(totalF, f));
+  vid.currentTime = f / getFPS();
+  currentFrame = f;
+  updateDisplay();
+}
+
+function drawOverlay() {
+  overlay.width = overlay.offsetWidth;
+  overlay.height = overlay.offsetHeight;
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+  const w = overlay.width, h = overlay.height;
+
+  // Draw drop marker line
+  if (dropFrame !== null) {
+    const pct = dropFrame / totalF;
+    // overlay vertical line
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,51,102,0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(pct * w, 0);
+    ctx.lineTo(pct * w, h);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (restFrame !== null) {
+    const pct = restFrame / totalF;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0,255,136,0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(pct * w, 0);
+    ctx.lineTo(pct * w, h);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Current frame indicator
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0,184,255,0.5)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2,3]);
+  const cx = (currentFrame / totalF) * w;
+  ctx.beginPath();
+  ctx.moveTo(cx, 0); ctx.lineTo(cx, h);
+  ctx.stroke();
+  ctx.restore();
+
+  // HUD
+  ctx.save();
+  ctx.font = '600 11px Space Mono, monospace';
+  ctx.fillStyle = 'rgba(0,184,255,0.9)';
+  ctx.fillText(`F${currentFrame}  ${vid.currentTime.toFixed(4)}s`, 8, 18);
+  ctx.restore();
+}
+
+function drawTimeline() {
+  const w = tlCanvas.offsetWidth || 400;
+  const h = 36;
+  tlCanvas.width = w; tlCanvas.height = h;
+  tlCtx.clearRect(0, 0, w, h);
+
+  // BG
+  tlCtx.fillStyle = '#0d0d14';
+  tlCtx.fillRect(0, 0, w, h);
+
+  // Fill between drop and rest
+  if (dropFrame !== null && restFrame !== null) {
+    const x1 = (Math.min(dropFrame, restFrame) / totalF) * w;
+    const x2 = (Math.max(dropFrame, restFrame) / totalF) * w;
+    tlCtx.fillStyle = 'rgba(0,255,136,0.10)';
+    tlCtx.fillRect(x1, 0, x2 - x1, h);
+  }
+
+  // Bounce marks
+  bounceFrames.forEach(bf => {
+    const bx = (bf / totalF) * w;
+    tlCtx.strokeStyle = 'rgba(0,184,255,0.6)';
+    tlCtx.lineWidth = 1;
+    tlCtx.beginPath();
+    tlCtx.moveTo(bx, 0); tlCtx.lineTo(bx, h);
+    tlCtx.stroke();
+  });
+
+  // Drop marker
+  if (dropFrame !== null) {
+    const dx = (dropFrame / totalF) * w;
+    tlCtx.strokeStyle = '#ff3366';
+    tlCtx.lineWidth = 2;
+    tlCtx.beginPath();
+    tlCtx.moveTo(dx, 0); tlCtx.lineTo(dx, h);
+    tlCtx.stroke();
+    tlCtx.fillStyle = '#ff3366';
+    tlCtx.fillRect(dx - 3, 0, 6, 5);
+  }
+
+  // Rest marker
+  if (restFrame !== null) {
+    const rx = (restFrame / totalF) * w;
+    tlCtx.strokeStyle = '#00ff88';
+    tlCtx.lineWidth = 2;
+    tlCtx.beginPath();
+    tlCtx.moveTo(rx, 0); tlCtx.lineTo(rx, h);
+    tlCtx.stroke();
+    tlCtx.fillStyle = '#00ff88';
+    tlCtx.fillRect(rx - 3, 0, 6, 5);
+  }
+
+  // Current position
+  const cpx = (currentFrame / totalF) * w;
+  tlCtx.strokeStyle = 'rgba(0,184,255,0.8)';
+  tlCtx.lineWidth = 1.5;
+  tlCtx.beginPath();
+  tlCtx.moveTo(cpx, 0); tlCtx.lineTo(cpx, h);
+  tlCtx.stroke();
+  // triangle head
+  tlCtx.fillStyle = 'rgba(0,184,255,0.9)';
+  tlCtx.beginPath();
+  tlCtx.moveTo(cpx - 4, 0);
+  tlCtx.lineTo(cpx + 4, 0);
+  tlCtx.lineTo(cpx, 7);
+  tlCtx.fill();
+}
+
+function updateResult() {
+  fps = getFPS();
+  if (dropFrame !== null && restFrame !== null) {
+    const df = Math.abs(restFrame - dropFrame);
+    const t = df / fps;
+    resultTime.textContent = t.toFixed(4);
+    resultFrames.textContent = df;
+    resultFPS.textContent = fps;
+    setStatus(`Stopping time: ${t.toFixed(4)} s  (${df} frames @ ${fps} fps)`, true);
+  } else {
+    resultTime.textContent = '—';
+    resultFrames.textContent = '—';
+    resultFPS.textContent = '—';
+  }
+}
+
+function updateMarkerUI() {
+  fps = getFPS();
+  mDrop.textContent = dropFrame !== null
+    ? `Frame ${dropFrame}  (${frameToTime(dropFrame).toFixed(4)} s)`
+    : '—';
+  mRest.textContent = restFrame !== null
+    ? `Frame ${restFrame}  (${frameToTime(restFrame).toFixed(4)} s)`
+    : '—';
+  updateResult();
+  drawOverlay();
+  drawTimeline();
+}
+
+// File load
+fileInput.addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  vid.src = url;
+  vid.load();
+  placeholder.style.display = 'none';
+  setStatus('Loading video…');
+});
+
+vid.addEventListener('loadedmetadata', () => {
+  duration = vid.duration;
+  fps = getFPS();
+  totalF = Math.floor(duration * fps);
+  playControls.style.display = 'flex';
+  scrubberWrap.style.display = 'block';
+  timelineWrap.style.display = 'block';
+  totalFrames.textContent = `/ ${totalF} frames`;
+  setStatus(`Video loaded  ·  ${totalF} frames @ ${fps} fps  ·  ${duration.toFixed(3)} s`, true);
+  updateDisplay();
+});
+
+vid.addEventListener('timeupdate', updateDisplay);
+
+// Scrubber
+scrubber.addEventListener('input', () => {
+  const t = (scrubber.value / 1000) * duration;
+  vid.currentTime = t;
+  if (playing) stopPlay();
+});
+
+// Play/pause
+function startPlay() {
+  playing = true;
+  btnPlayPause.textContent = '⏸ Pause';
+  btnPlayPause.classList.add('active');
+  vid.play();
+  playInterval = setInterval(updateDisplay, 50);
+}
+
+function stopPlay() {
+  playing = false;
+  btnPlayPause.textContent = '▶ Play';
+  btnPlayPause.classList.remove('active');
+  vid.pause();
+  clearInterval(playInterval);
+}
+
+btnPlayPause.addEventListener('click', () => playing ? stopPlay() : startPlay());
+vid.addEventListener('ended', stopPlay);
+
+// Frame stepping
+btnBack1.addEventListener('click', () => seekToFrame(currentFrame - 1));
+btnFwd1.addEventListener('click', () => seekToFrame(currentFrame + 1));
+btnBack10.addEventListener('click', () => seekToFrame(currentFrame - 10));
+btnFwd10.addEventListener('click', () => seekToFrame(currentFrame + 10));
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (!duration) return;
+  const tag = document.activeElement.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT') return;
+  switch(e.key) {
+    case 'ArrowLeft': e.preventDefault(); seekToFrame(currentFrame - (e.shiftKey ? 10 : 1)); break;
+    case 'ArrowRight': e.preventDefault(); seekToFrame(currentFrame + (e.shiftKey ? 10 : 1)); break;
+    case ' ': e.preventDefault(); playing ? stopPlay() : startPlay(); break;
+    case 'd': case 'D': markDrop(); break;
+    case 'r': case 'R': markRest(); break;
+  }
+});
+
+// Marker buttons
+function markDrop() {
+  dropFrame = currentFrame;
+  btnMarkDrop.classList.add('active');
+  setStatus(`Drop marked at frame ${dropFrame}`, true);
+  updateMarkerUI();
+}
+
+function markRest() {
+  restFrame = currentFrame;
+  btnMarkRest.classList.add('active');
+  setStatus(`Rest marked at frame ${restFrame}`, true);
+  updateMarkerUI();
+}
+
+btnMarkDrop.addEventListener('click', markDrop);
+btnMarkRest.addEventListener('click', markRest);
+
+btnClearAll.addEventListener('click', () => {
+  dropFrame = null; restFrame = null; bounceFrames = [];
+  btnMarkDrop.classList.remove('active');
+  btnMarkRest.classList.remove('active');
+  setStatus('Markers cleared', true);
+  updateMarkerUI();
+});
+
+clearDrop.addEventListener('click', () => {
+  dropFrame = null;
+  btnMarkDrop.classList.remove('active');
+  updateMarkerUI();
+});
+
+clearRest.addEventListener('click', () => {
+  restFrame = null;
+  btnMarkRest.classList.remove('active');
+  updateMarkerUI();
+});
+
+// Mode select
+modeSelect.addEventListener('change', () => {
+  const auto = modeSelect.value === 'auto';
+  threshRow.style.display = auto ? 'flex' : 'none';
+  autoControls.style.display = auto ? 'block' : 'none';
+});
+
+// FPS input
+fpsInput.addEventListener('change', () => {
+  fps = getFPS();
+  totalF = Math.floor(duration * fps);
+  totalFrames.textContent = `/ ${totalF} frames`;
+  updateMarkerUI();
+});
+
+// Auto analysis — optical flow proxy using pixel diff on sampled frames
+btnAnalyse.addEventListener('click', async () => {
+  if (!duration) { setStatus('No video loaded', false); return; }
+  setStatus('Running auto analysis… (this may take a moment)', true);
+  bounceFrames = [];
+  dropFrame = null;
+  restFrame = null;
+  fps = getFPS();
+  totalF = Math.floor(duration * fps);
+  const thresh = parseFloat(document.getElementById('threshInput').value) || 4;
+
+  const offscreen = document.createElement('canvas');
+  offscreen.width = 160; offscreen.height = 90;
+  const octx = offscreen.getContext('2d');
+
+  let prevData = null;
+  const diffs = [];
+
+  // Sample every 2nd frame for speed
+  const step = 2;
+  for (let f = 0; f < totalF; f += step) {
+    vid.currentTime = f / fps;
+    await new Promise(res => vid.addEventListener('seeked', res, {once: true}));
+    octx.drawImage(vid, 0, 0, 160, 90);
+    const imgData = octx.getImageData(0, 0, 160, 90).data;
+
+    if (prevData) {
+      let diff = 0;
+      for (let i = 0; i < imgData.length; i += 4) {
+        diff += Math.abs(imgData[i] - prevData[i])
+              + Math.abs(imgData[i+1] - prevData[i+1])
+              + Math.abs(imgData[i+2] - prevData[i+2]);
+      }
+      diff /= (160 * 90 * 3);
+      diffs.push({ frame: f, diff });
+    }
+    prevData = imgData;
+  }
+
+  // Detect motion start (drop) and motion end (rest)
+  const motionThresh = thresh;
+  let inMotion = false;
+
+  for (let i = 0; i < diffs.length; i++) {
+    const d = diffs[i];
+    if (!inMotion && d.diff > motionThresh) {
+      inMotion = true;
+      dropFrame = d.frame;
+    }
+    if (inMotion && d.diff > motionThresh * 1.2) {
+      bounceFrames.push(d.frame); // local activity peaks
+    }
+  }
+
+  // Find rest: last frame with diff > thresh
+  for (let i = diffs.length - 1; i >= 0; i--) {
+    if (diffs[i].diff > motionThresh * 0.5) {
+      restFrame = diffs[i].frame;
+      break;
+    }
+  }
+
+  // Remove duplicates in bounceFrames
+  bounceFrames = [...new Set(bounceFrames)].filter(f => f > (dropFrame||0) && f < (restFrame||Infinity));
+
+  setStatus(`Auto analysis complete  ·  ${bounceFrames.length} activity frames detected`, true);
+  updateMarkerUI();
+  if (dropFrame !== null) seekToFrame(dropFrame);
+});
+
+// Click on timeline canvas to seek
+tlCanvas.addEventListener('click', e => {
+  if (!duration) return;
+  const rect = tlCanvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const pct = x / rect.width;
+  seekToFrame(Math.round(pct * totalF));
+});
+
+// Resize handler
+window.addEventListener('resize', () => {
+  if (duration) { drawOverlay(); drawTimeline(); }
+});
+
+setStatus('Awaiting video upload');
+</script>
+</body>
+</html>
